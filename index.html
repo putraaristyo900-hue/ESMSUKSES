@@ -42,8 +42,8 @@ main>*{animation:fi .35s}#t{animation:fi .3s}@keyframes fi{from{opacity:0;transf
 </style><link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
 <script>
 /* Adapter GitHub Pages -> Google Apps Script + Google Sheets (sinkron antar perangkat, cek tiap ~8 detik). */
-const GAS_URL='https://script.google.com/macros/s/AKfycbyjwvIPaTrRaUkO9pjH5faBjWLnNGyxBncVwnFP0aiU0TZlUgtQ520SKZRakG4io66_/exec';
-const GAS_TOKEN='ESMSUKSES'; /* harus sama dengan TOKEN di Code.gs */
+const GAS_URL='https://script.google.com/macros/s/AKfycbzg1VPB60lrsWt_hyZiCyRY1EydFC6yX9kudGFwDi1eivNtkB-FC5NL05SKk9dBaTZ7sg/exec';
+const GAS_TOKEN='ABC123'; /* harus sama dengan TOKEN di Code.gs */
 if(typeof claude==='undefined'){window.claude={use:async n=>{
  if(n==='downloads')return{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.appendChild(a);a.click();a.remove()}};
  if(n!=='db')return null;
