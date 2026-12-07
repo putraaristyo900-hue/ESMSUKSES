@@ -41,15 +41,31 @@ main>*{animation:fi .35s}#t{animation:fi .3s}@keyframes fi{from{opacity:0;transf
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style><link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
 <script>
-/* Adapter untuk GitHub Pages: pengganti database & unduhan Claude. Data disimpan di localStorage browser. */
+/* Adapter GitHub Pages -> Google Apps Script + Google Sheets (sinkron antar perangkat, cek tiap ~8 detik). */
+const GAS_URL='https://script.google.com/macros/s/AKfycbz7Ip54nI1gKCl-SYXoSfbzbYcQh52CMtRF7Xc8IsnygBlzupM6AW-YD2o4F1wy_eKV/exec';
+const GAS_TOKEN='ESMSUKSES'; /* harus sama dengan TOKEN di Code.gs */
 if(typeof claude==='undefined'){window.claude={use:async n=>{
  if(n==='downloads')return{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.appendChild(a);a.click();a.remove()}};
  if(n!=='db')return null;
- const L={},K=c=>'esm:'+c,rd=c=>{try{return JSON.parse(localStorage.getItem(K(c))||'{}')}catch(e){return{}}},wr=(c,o)=>{localStorage.setItem(K(c),JSON.stringify(o));fire(c)},
- fire=c=>{const o=rd(c);(L[c]||[]).forEach(f=>f({docs:Object.entries(o).map(([id,d])=>({id,data:()=>d}))}))};
- addEventListener('storage',e=>{if(e.key&&e.key.startsWith('esm:'))fire(e.key.slice(4))});
- return{collection:c=>({onSnapshot:(f)=>{(L[c]=L[c]||[]).push(f);setTimeout(()=>fire(c),0);return()=>{L[c]=L[c].filter(x=>x!==f)}},
-  doc:id=>({set:async d=>{const o=rd(c);o[id]=d;wr(c,o)},delete:async()=>{const o=rd(c);delete o[id];wr(c,o)}})})}}}}
+ const L={},E={},cache={},last={};let pend=0,q=Promise.resolve(),started=0;
+ const emit=c=>(L[c]||[]).forEach(f=>f({docs:(cache[c]||[]).map(d=>({id:d.id,data:()=>d.data}))}));
+ const post=b=>fetch(GAS_URL,{method:'POST',body:JSON.stringify({token:GAS_TOKEN,...b})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error||'gagal')});
+ const pull=async()=>{if(pend)return;try{
+  const r=await(await fetch(GAS_URL+'?token='+encodeURIComponent(GAS_TOKEN)+'&t='+Date.now())).json();if(!r.ok)throw new Error(r.error||'gagal');
+  if(pend)return;
+  Object.keys(L).forEach(c=>{const x=r.data[c]||[],s=JSON.stringify(x);if(last[c]!==s){last[c]=s;cache[c]=x;emit(c)}})
+ }catch(e){Object.keys(E).forEach(c=>{if(last[c]===undefined){last[c]='';(E[c]||[]).forEach(f=>f&&f(e))}})}};
+ const start=()=>{if(started)return;started=1;setTimeout(pull,0);setInterval(pull,8000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});addEventListener('online',pull)};
+ const write=(c,b,apply)=>{apply();emit(c);pend++;
+  const p=q.then(()=>post(b));q=p.catch(()=>{});
+  return p.finally(()=>{pend--;if(!pend){last[c]=undefined;pull()}})};
+ window.migrasiKeCloud=async()=>{let n=0;for(const k of Object.keys(localStorage)){if(!k.startsWith('esm:'))continue;const c=k.slice(4),o=JSON.parse(localStorage.getItem(k)||'{}');for(const[id,d]of Object.entries(o)){await post({op:'set',c,id,data:d});n++}}console.log('Dipindahkan:',n,'dokumen')};
+ return{collection:c=>({
+  onSnapshot:(ok,err)=>{(L[c]=L[c]||[]).push(ok);(E[c]=E[c]||[]).push(err);start();return()=>{L[c]=L[c].filter(x=>x!==ok)}},
+  doc:id=>({
+   set:d=>write(c,{op:'set',c,id,data:d},()=>{cache[c]=(cache[c]||[]).filter(x=>x.id!==id).concat({id,data:d})}),
+   delete:()=>write(c,{op:'del',c,id},()=>{cache[c]=(cache[c]||[]).filter(x=>x.id!==id)})})})}
+}}}
 </script>
 </head><body>
 <aside id="sb"></aside><main id="mn"></main><div id="m"></div><div id="t"></div>
