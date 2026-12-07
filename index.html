@@ -31,7 +31,7 @@ button.g{background:transparent;color:var(--royal);border:1px solid var(--bd)}bu
 #t{position:fixed;right:14px;bottom:14px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:8px;display:none;z-index:30;max-width:300px}
 .inv h2{color:var(--royal);margin:0}.rt{text-align:right}
 @media(max-width:760px){body{flex-direction:column}aside{width:100%;flex-direction:row;overflow-x:auto;padding:6px}.logo,aside .sp{display:none}aside a{white-space:nowrap}main{padding:12px}}
-@media print{body{display:block}aside,main,#t{display:none}#m{position:static;display:block;background:none;padding:0}.mb{max-height:none;box-shadow:none}.np{display:none}}
+@page{margin:0}@media print{body{display:block}aside,main,#t{display:none}#m{position:static;display:block;background:none;padding:0}.mb{max-height:none;box-shadow:none;max-width:none;padding:16mm 15mm}.np{display:none}}
 .hero{display:flex;align-items:center;gap:14px;margin-bottom:14px;background:linear-gradient(120deg,var(--navy),var(--royal));color:#fff;overflow:hidden}.hero svg{width:min(300px,45%);flex:none}.hero h2{margin:0;font-size:18px}
 .beam{animation:sw 4s ease-in-out infinite alternate}.beam2{animation-delay:-2s}.tent{animation:bob 5s ease-in-out infinite}
 @keyframes sw{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}@keyframes bob{50%{transform:scaleY(1.04)}}
@@ -50,11 +50,16 @@ if(typeof claude==='undefined'){window.claude={use:async n=>{
  const L={},E={},cache={},last={};let pend=0,q=Promise.resolve(),started=0;
  const emit=c=>(L[c]||[]).forEach(f=>f({docs:(cache[c]||[]).map(d=>({id:d.id,data:()=>d.data}))}));
  const post=b=>fetch(GAS_URL,{method:'POST',body:JSON.stringify({token:GAS_TOKEN,...b})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error||'gagal')});
- const pull=async()=>{if(pend)return;try{
-  const r=await(await fetch(GAS_URL+'?token='+encodeURIComponent(GAS_TOKEN)+'&t='+Date.now())).json();if(!r.ok)throw new Error(r.error||'gagal');
-  if(pend)return;
-  Object.keys(L).forEach(c=>{const x=r.data[c]||[],s=JSON.stringify(x);if(last[c]!==s){last[c]=s;cache[c]=x;emit(c)}})
- }catch(e){Object.keys(E).forEach(c=>{if(last[c]===undefined){last[c]='';(E[c]||[]).forEach(f=>f&&f(e))}})}};
+ const why=e=>{const m=String(e&&e.message||e);
+  if(/unauthorized/.test(m))return'token salah (GAS_TOKEN beda dengan TOKEN di Code.gs)';
+  if(/JSON|Unexpected token|<html/i.test(m))return'respons bukan JSON: akses deployment harus "Anyone" dan URL harus /exec';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return'tidak bisa terhubung ke Apps Script (URL salah, akses bukan "Anyone", atau offline)';
+  return m};
+ const pull=async()=>{if(pend)return;let r;try{
+  r=await(await fetch(GAS_URL+'?token='+encodeURIComponent(GAS_TOKEN)+'&t='+Date.now())).json();if(!r.ok)throw new Error(r.error||'gagal')
+ }catch(e){console.error('[sync]',e);let first=1;Object.keys(E).forEach(c=>{if(last[c]===undefined){last[c]='';if(first){first=0;(E[c]||[]).forEach(f=>f&&f({message:why(e)}))}}});return}
+ if(pend)return;
+ Object.keys(L).forEach(c=>{const x=r.data[c]||[],s=JSON.stringify(x);if(last[c]!==s){last[c]=s;cache[c]=x;try{emit(c)}catch(e){console.error('[render '+c+']',e)}}})};
  const start=()=>{if(started)return;started=1;setTimeout(pull,0);setInterval(pull,8000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});addEventListener('online',pull)};
  const write=(c,b,apply)=>{apply();emit(c);pend++;
   const p=q.then(()=>post(b));q=p.catch(()=>{});
@@ -271,5 +276,5 @@ function render(){$('#sb').innerHTML='<div class="logo">EVENT SUPPORT<b>MAKASSAR
 render();
 (async()=>{let n=0;const t=setTimeout(()=>{if(!DB){ready=1;$('#mn').innerHTML='<div class="emp">Database tidak tersedia. Buka halaman ini melalui akun Claude Anda.</div>'}},10000);
  DB=await claude.use('db');if(!DB)return;clearTimeout(t);
- COLS.forEach(c=>DB.collection(c).onSnapshot(sn=>{S[c]=sn.docs.map(d=>({...d.data(),id:d.id}));if(c==='orders')S[c].forEach(o=>o.status=LEG[o.status]||o.status);if(++n>=COLS.length||ready){ready=1;render()}},()=>toast('Gagal memuat '+c)))})();
+ COLS.forEach(c=>DB.collection(c).onSnapshot(sn=>{S[c]=sn.docs.map(d=>({...d.data(),id:d.id}));if(c==='orders')S[c].forEach(o=>o.status=LEG[o.status]||o.status);if(++n>=COLS.length||ready){ready=1;render()}},e=>toast('Gagal memuat data: '+(e&&e.message||c))))})();
 </script></body></html>
